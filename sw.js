@@ -1,6 +1,6 @@
 /* Kifékoi — service worker (hors ligne + notifications) */
 
-const VERSION = 'af-v3.4.49';
+const VERSION = 'af-v3.4.50';
 const CACHE = `kifekoi-${VERSION}`;
 
 const ASSETS = [
@@ -57,8 +57,11 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const fresh = await fetch(req);
-          const cache = await caches.open(CACHE);
-          cache.put('./index.html', fresh.clone()).catch(() => {});
+          const u = new URL(req.url);
+          if (u.pathname.endsWith('/') || u.pathname.endsWith('/index.html')) {
+            const cache = await caches.open(CACHE);
+            cache.put('./index.html', fresh.clone()).catch(() => {});
+          }
           return fresh;
         } catch {
           const cache = await caches.open(CACHE);
