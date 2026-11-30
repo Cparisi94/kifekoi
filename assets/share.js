@@ -111,20 +111,20 @@ function custodyParts(cfg, iso) {
 
 /* ------------------------ Occurrences ------------------------ */
 
-function eventDates(ev, fromISO, toISO) {
+function eventDates(ev, fromISO, endISO) {
   const out = [];
   const base = ev.date;
   if (!base) return out;
   const rep = ev.repeat;
   if (!rep || !rep.every) {
-    if (base >= fromISO && base <= toISO) out.push(base);
+    if (base >= fromISO && base <= endISO) out.push(base);
     return out;
   }
   let d = parseLocal(base);
   let i = 0;
   while (i < 400) {
     const iso = toISO(d);
-    if (iso > toISO) break;
+    if (iso > endISO) break;
     if (iso >= fromISO) out.push(iso);
     if (rep.count && i + 1 >= Number(rep.count)) break;
     d = addInterval(d, Number(rep.every) || 1, rep.unit || 'month');
