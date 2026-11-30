@@ -278,7 +278,10 @@ async function load() {
       headers: { apikey: KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_token: token }),
     });
-    if (!res.ok) throw new Error(`Erreur ${res.status}`);
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status} ${body.slice(0, 160)}`);
+    }
     const data = await res.json();
     if (!data) {
       showError('Lien expiré ou révoqué', "Demandez un nouveau lien au propriétaire de l'agenda.");
@@ -287,7 +290,7 @@ async function load() {
     state.data = data;
     render();
   } catch (err) {
-    showError('Impossible de charger', 'Vérifiez votre connexion, ou demandez un nouveau lien.');
+    showError('Impossible de charger', `Détail : ${err && err.message ? err.message : err}`);
   }
 }
 
