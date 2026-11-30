@@ -1239,6 +1239,59 @@ function shareSheet() {
   });
 }
 
+async function refreshShareList() {
+  const box = $('#shareList');
+  if (!box) return;
+  try {
+    const rows = await shareApi('share_links?select=id,token,created_at,expires_at,revoked&order=created_at.desc');
+    if (!rows || !rows.length) {
+      box.innerHTML = '<p class="hint">Aucun lien pour le moment.</p>';
+      return;
+    }
+    const base = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}share.html?t=`;
+    box.innerHTML = rows.map((r) => {
+      const url = base + r.token;
+      const status = r.revoked
+        ? 'Révoqué'
+        : (r.expires_at ? `Expire le ${new Date(r.expires_at).toLocaleDateString('fr-FR')}` : 'Sans expiration');
+      return `<div class="share-link-row">
+        <div class="share-link-main">
+          <b>Créé le ${new Date(r.created_at).toLocaleDateString('fr-FR')}</b>
+          <span class="muted">${status}</span>
+        </div>
+        ${r.revoked ? '' : `<div class="row gap">
+          <button type="button" class="btn ghost grow" data-action="copy-share" data-url="${U.esc(url)}">Copier</button>
+          <button type="button" class="btn ghost danger" data-action="revoke-share-row" data-id="${r.id}">Révoquer</button>
+        </div>`}
+      </div>`;
+    }).join('');
+  } catch (err) {
+    box.innerHTML = `<p class="hint">Erreur : ${U.esc(String(err.message || err))}</p>`;
+  }
+}
+
+async function shareLinksSheet() {
+  if (!Sync.isSignedIn()) {
+    toast('Connectez d\u2019abord ce téléphone');
+    return;
+  }
+  openSheet(`
+    <div class="sheet-form">
+      <div class="sheet-head">
+        <h2>🔗 Liens de consultation</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="shareList"><p class="hint">Chargement…</p></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn ghost grow" data-close>Fermer</button>
+      </div>
+    </div>
+  `);
+  await refreshShareList();
+}
+
 function lockReadOnlySheet() {
   openSheet(`
     <div class="sheet-form">
@@ -2803,6 +2856,7 @@ function settingsHTML() {
       <h3>🔗 Lien de consultation</h3>
       <p class="muted">Partagez l'agenda en lecture seule (nounou, grands-parents…). Aucun compte nécessaire, lien révocable.</p>
       <button class="btn ghost wide" data-action="create-share" ${signedIn ? '' : 'disabled'}>Créer un lien de partage</button>
+      <button class="btn ghost wide" data-action="manage-shares" ${signedIn ? '' : 'disabled'}>Gérer les liens existants</button>
       ${signedIn ? '' : '<p class="hint">Reliez d\u2019abord ce téléphone au compte de la famille.</p>'}
     </div>
 
@@ -3562,6 +3616,20 @@ function onAction(e) {
         } catch { /* ignore */ }
         location.reload();
       })();
+      break;
+    }
+    case 'manage-shares':
+      shareLinksSheet();
+      break;
+    case 'revoke-share-row': {
+      const rowId = el.dataset.id || '';
+      if (!rowId) break;
+      shareApi(`share_links?id=eq.${encodeURIComponent(rowId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ revoked: true }),
+      })
+        .then(() => { toast('Lien révoqué'); return refreshShareList(); })
+        .catch((err) => toast(String(err.message || err), 4000));
       break;
     }
     case 'create-share':
