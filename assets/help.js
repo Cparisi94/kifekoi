@@ -149,6 +149,7 @@ export const HELP_SECTIONS = [
       <li><b>Comment supprimer un événement ?</b> Ouvrez-le puis « Supprimer » (une demande est créée si la validation est active).</li>
       <li><b>Puis-je utiliser Kifékoi sans compte ?</b> Oui, en local, mais les données ne seront pas partagées.</li>
       <li><b>Téléphone d'un enfant :</b> Réglages → <b>Accès en lecture seule</b> → verrouillez avec un code parent à 4 chiffres. L'enfant consulte l'agenda, mais ne peut rien modifier.</li>
+      <li><b>Partager avec un tiers</b> (nounou, grands-parents) : Réglages → <b>Lien de consultation</b> → choisissez les personnes visibles et les détails à masquer, puis envoyez le lien. Lecture seule, sans compte, révocable.</li>
     </ul>`,
   },
 ];

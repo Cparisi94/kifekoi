@@ -1118,6 +1118,127 @@ async function nativeDiagSheet() {
 
 /* ------------------------ Lecture seule ------------------------ */
 
+/* ------------------------ Partage (lien) ------------------------ */
+
+function randomToken() {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function shareApi(path, options = {}) {
+  const cfg = window.AGENDA_CONFIG || {};
+  const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+  const token = await Sync.getToken();
+  const res = await fetch(`${base}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: cfg.supabaseAnonKey,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text.slice(0, 200) || `Erreur ${res.status}`);
+  return text ? JSON.parse(text) : null;
+}
+
+function shareSheet() {
+  if (!Sync.isSignedIn()) {
+    toast('Connectez d\u2019abord ce téléphone');
+    return;
+  }
+  const profs = S.profiles();
+  if (!profs.length) {
+    toast('Ajoutez d\u2019abord des personnes');
+    return;
+  }
+
+  openSheet(`
+    <div class="sheet-form">
+      <div class="sheet-head">
+        <h2>🔗 Lien de consultation</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button>
+      </div>
+      <div class="sheet-body">
+        <p class="muted">Le destinataire verra l'agenda en <b>lecture seule</b>. Choisissez ce qu'il peut voir.</p>
+
+        <div class="field">
+          <span>Personnes visibles</span>
+          <div class="share-people">
+            ${profs.map((p) => `<div class="share-person">
+              <span class="share-name">${p.emoji || ''} ${U.esc(p.name)}</span>
+              <label class="share-opt"><input type="checkbox" data-vis="${p.id}" checked> Visible</label>
+              <label class="share-opt"><input type="checkbox" data-hide="${p.id}"> Détails masqués</label>
+            </div>`).join('')}
+          </div>
+          <p class="hint">« Détails masqués » affiche « Occupé » au lieu du titre de l'événement.</p>
+        </div>
+
+        <label class="field"><span>Validité du lien</span>
+          <select id="shareDays">
+            <option value="7">7 jours</option>
+            <option value="30" selected>30 jours</option>
+            <option value="90">90 jours</option>
+            <option value="0">Sans expiration</option>
+          </select>
+        </label>
+
+        <div id="shareResult"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn ghost" data-close>Fermer</button>
+        <button type="button" class="btn primary grow" id="shareCreate">Créer le lien</button>
+      </div>
+    </div>
+  `);
+
+  const visBoxes = $$('[data-vis]');
+  const hideBoxes = $$('[data-hide]');
+
+  $('#shareCreate').addEventListener('click', async () => {
+    const visibleIds = visBoxes.filter((b) => b.checked).map((b) => b.dataset.vis);
+    if (!visibleIds.length) {
+      toast('Sélectionnez au moins une personne');
+      return;
+    }
+    const hideIds = hideBoxes.filter((b) => b.checked).map((b) => b.dataset.hide);
+    const days = Number($('#shareDays').value) || 0;
+    const expires = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
+    const token = randomToken();
+
+    const btn = $('#shareCreate');
+    btn.disabled = true;
+    try {
+      await shareApi('share_links', {
+        method: 'POST',
+        body: JSON.stringify([{
+          token,
+          scope: { visible: visibleIds, hideDetails: hideIds },
+          expires_at: expires,
+        }]),
+      });
+
+      const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}share.html?t=${token}`;
+      $('#shareResult').innerHTML = `
+        <div class="settings-block" style="margin-top:4px">
+          <h3>Lien créé ✓</h3>
+          <p class="hint" style="word-break:break-all">${U.esc(url)}</p>
+          <div class="row gap">
+            <button type="button" class="btn primary grow" data-action="copy-share" data-url="${U.esc(url)}">Copier le lien</button>
+            <button type="button" class="btn ghost danger" data-action="revoke-share" data-token="${token}">Révoquer</button>
+          </div>
+        </div>`;
+      btn.hidden = true;
+      toast('Lien de consultation créé');
+    } catch (err) {
+      btn.disabled = false;
+      toast(String(err.message || err), 5000);
+    }
+  });
+}
+
 function lockReadOnlySheet() {
   openSheet(`
     <div class="sheet-form">
@@ -2679,6 +2800,13 @@ function settingsHTML() {
     ${syncBlock}
 
     <div class="settings-block">
+      <h3>🔗 Lien de consultation</h3>
+      <p class="muted">Partagez l'agenda en lecture seule (nounou, grands-parents…). Aucun compte nécessaire, lien révocable.</p>
+      <button class="btn ghost wide" data-action="create-share" ${signedIn ? '' : 'disabled'}>Créer un lien de partage</button>
+      ${signedIn ? '' : '<p class="hint">Reliez d\u2019abord ce téléphone au compte de la famille.</p>'}
+    </div>
+
+    <div class="settings-block">
       <h3>🔒 Accès en lecture seule</h3>
       <p class="muted">Verrouille cet appareil : l'agenda reste consultable, mais aucune modification n'est possible. Utile pour le téléphone d'un enfant.</p>
       <button class="btn ghost wide" data-action="lock-readonly">Verrouiller cet appareil</button>
@@ -3434,6 +3562,30 @@ function onAction(e) {
         } catch { /* ignore */ }
         location.reload();
       })();
+      break;
+    }
+    case 'create-share':
+      shareSheet();
+      break;
+    case 'copy-share': {
+      const url = el.dataset.url || '';
+      if (url && navigator.clipboard) {
+        navigator.clipboard.writeText(url)
+          .then(() => toast('Lien copié ✓'))
+          .catch(() => toast('Copie impossible — sélectionnez le lien à la main'));
+      }
+      break;
+    }
+    case 'revoke-share': {
+      const tk = el.dataset.token || '';
+      if (!tk) break;
+      shareApi(`share_links?token=eq.${encodeURIComponent(tk)}`, { method: 'DELETE' })
+        .then(() => {
+          toast('Lien révoqué');
+          const res = $('#shareResult');
+          if (res) res.innerHTML = '<p class="hint">Lien révoqué. Créez-en un nouveau si besoin.</p>';
+        })
+        .catch((err) => toast(String(err.message || err), 4000));
       break;
     }
     case 'help':
