@@ -1,6 +1,6 @@
 /* Kifékoi — service worker (hors ligne + notifications) */
 
-const VERSION = 'af-v3.4.51';
+const VERSION = 'af-v3.4.52';
 const CACHE = `kifekoi-${VERSION}`;
 
 const ASSETS = [

@@ -1978,3 +1978,4 @@ body.ro .tabbar [data-view="bilan"] { display: none !important; }
   padding: 10px 12px;
 }
 .share-link-main { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.seg-btn { font-size: 12px; padding: 8px 4px; }

@@ -2708,6 +2708,7 @@ function settingsHTML() {
   const raw = selectedId ? S.custodyRawFor(selectedId) : null;
   const isCycle = !!(raw && raw.mode === 'cycle');
   const isWeeks = !!(raw && raw.mode === 'weeks');
+  const isParity = !isCycle && !isWeeks;
   const anchorPart = raw && raw.anchorPart ? raw.anchorPart : 'am';
   const weekA = raw && Array.isArray(raw.weekA) && raw.weekA.length === 7
     ? raw.weekA
@@ -2764,7 +2765,8 @@ function settingsHTML() {
         `}
         <div class="field"><span>Type de rythme</span>
           <div class="seg">
-            <button type="button" class="seg-btn ${isWeeks ? '' : 'on'}" data-action="custody-mode" data-id="cycle">Alternance de périodes</button>
+            <button type="button" class="seg-btn ${!isWeeks && !isCycle ? 'on' : ''}" data-action="custody-mode" data-id="parity">Paires/impaires</button>
+            <button type="button" class="seg-btn ${isCycle ? 'on' : ''}" data-action="custody-mode" data-id="cycle">En jours</button>
             <button type="button" class="seg-btn ${isWeeks ? 'on' : ''}" data-action="custody-mode" data-id="weeks">Semaines types</button>
           </div>
         </div>
@@ -2776,6 +2778,9 @@ function settingsHTML() {
             <input type="date" id="custodyWeekAnchor" value="${weekAnchorISO}">
           </label>
           <p class="hint">Nuits de la semaine A : ${wA.filter((d) => d.sleep === raw.evenId).length} chez ${U.esc(nameA)}, ${wA.filter((d) => d.sleep === raw.oddId).length} chez ${U.esc(nameB)} · Semaine B : ${wB.filter((d) => d.sleep === raw.evenId).length} / ${wB.filter((d) => d.sleep === raw.oddId).length}.${switcher ? ` Prochain changement : <b>${U.fmtDateY(switcher.date)}</b>.` : ''}</p>
+        ` : isParity ? `
+          <p class="hint">Semaines <b>paires</b> chez ${U.esc(nameA)}, <b>impaires</b> chez ${U.esc(nameB)}. Le changement se fait le lundi (numéros de semaine).</p>
+          ${switcher ? `<p class="hint">Prochain changement : <b>${U.fmtDateY(switcher.date)}</b>${S.profile(switcher.ownerId) ? ' chez ' + U.esc(S.profile(switcher.ownerId).name) : ''}.</p>` : ''}
         ` : `
           <div class="field"><span>Rythme de garde</span>
             <div class="chips">
@@ -3490,6 +3495,8 @@ function onAction(e) {
           weekB: Array.isArray(cur.weekB) && cur.weekB.length === 7 ? cur.weekB : Array(7).fill(cur.oddId),
           anchor: mondayOfISO(cur.anchor || U.toDateISO(new Date())),
         });
+      } else if (el.dataset.id === 'parity') {
+        S.saveCustody(cid, { mode: 'parity' });
       } else {
         S.saveCustody(cid, {
           mode: 'cycle',
